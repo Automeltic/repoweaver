@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: repoweaver
+      POSTGRES_USER: repoweaver
+      POSTGRES_PASSWORD: repoweaver
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repoweaver"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://repoweaver:repoweaver@postgres:5432/repoweaver
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-secret-change-in-production
+      GIT_CLONE_DIR: /tmp/repoweaver/clones
+      STORAGE_LOCAL_DIR: /tmp/repoweaver/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - repoweaver_data:/tmp/repoweaver
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: node dist/workers/mergeQueue.js
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://repoweaver:repoweaver@postgres:5432/repoweaver
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-secret-change-in-production
+      GIT_CLONE_DIR: /tmp/repoweaver/clones
+      STORAGE_LOCAL_DIR: /tmp/repoweaver/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - repoweaver_data:/tmp/repoweaver
+
+volumes:
+  postgres_data:
+  redis_data:
+  repoweaver_data:

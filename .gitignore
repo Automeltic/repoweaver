@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.next/
+*.log
+.env
+.env.local
+coverage/
+.tmp/
+*.tgz
+.DS_Store
